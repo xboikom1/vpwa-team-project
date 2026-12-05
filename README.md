@@ -52,6 +52,8 @@ npm ci
 npm run dev
 ```
 
+`npm run dev` runs the frontend in PWA mode; use `npm run dev:spa` for a regular SPA development server. The production `npm run build` creates the installable PWA; deploy it over HTTPS so browsers can offer installation.
+
 The frontend talks to `http://localhost:3333/api/v1` by default; override it with the `API_URL` environment variable when building. The backend accepts requests from the origins listed in `CORS_ORIGIN`.
 
 Seeded login: `johndoe` / `chatflow123`. `#general` is seeded with 200 messages to demonstrate the infinite scroll of the message history.
