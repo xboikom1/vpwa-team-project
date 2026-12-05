@@ -1,6 +1,6 @@
 import type User from '#models/user'
 import db from '@adonisjs/lucid/services/db'
-import transmit from '@adonisjs/transmit/services/main'
+import { sendToUsers } from '#services/websocket_service'
 
 export type MessagePayload = {
   id: number
@@ -34,10 +34,6 @@ export type RealtimeEvent =
   | { type: 'members.changed'; channelName: string }
   | { type: 'user.status'; nickName: string; status: UserStatus }
   | ({ type: 'typing' } & TypingPayload)
-
-export function userChannel(nickName: string) {
-  return `users/${nickName}`
-}
 
 export default class RealtimeService {
   async memberNickNames(channelId: number): Promise<string[]> {
@@ -83,9 +79,7 @@ export default class RealtimeService {
   }
 
   toUsers(nickNames: readonly string[], event: RealtimeEvent) {
-    for (const nickName of nickNames) {
-      transmit.broadcast(userChannel(nickName), event)
-    }
+    sendToUsers(nickNames, event)
   }
 
   async toMembers(channelId: number, event: RealtimeEvent) {
