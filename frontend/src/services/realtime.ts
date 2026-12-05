@@ -1,5 +1,3 @@
-import { Transmit } from '@adonisjs/transmit-client';
-
 import { getToken } from '@/services/api';
 import { type ServerInvitation, toInvitation } from '@/services/channel-api';
 import type {
@@ -27,53 +25,102 @@ export interface RealtimeHandlers {
   onReconnect: () => void;
 }
 
-let transmit: Transmit | null = null;
+let socket: WebSocket | null = null;
+let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+let shouldReconnect = false;
 
 export function connectRealtime(nickName: string, handlers: RealtimeHandlers): void {
   disconnectRealtime();
 
-  const client = new Transmit({
-    baseUrl: new URL(import.meta.env.API_URL).origin,
-    beforeSubscribe: (request) => {
-      const token = getToken();
-      if (token !== null) request.headers.set('Authorization', `Bearer ${token}`);
-    },
-  });
-  transmit = client;
-
+  shouldReconnect = true;
   let connectedBefore = false;
-  client.on('connected', () => {
-    if (connectedBefore) handlers.onReconnect();
-    connectedBefore = true;
-  });
+  let retryDelay = 1000;
 
-  const subscription = client.subscription(`users/${nickName}`);
-  subscription.onMessage<RealtimeEvent>((event) => {
-    switch (event.type) {
-      case 'message.created':
-        handlers.onMessage(event.message);
-        break;
-      case 'invitation.created':
-        handlers.onInvitation(toInvitation(event.invitation, nickName));
-        break;
-      case 'channel.removed':
-        handlers.onChannelRemoved(event.channelName, event.reason);
-        break;
-      case 'members.changed':
-        handlers.onMembersChanged(event.channelName);
-        break;
-      case 'user.status':
-        handlers.onStatus(event.nickName, event.status);
-        break;
-      case 'typing':
-        handlers.onTyping(event.channelName, event.nickName, event.text);
-        break;
-    }
-  });
-  void subscription.create().catch(() => undefined);
+  const openSocket = () => {
+    const token = getToken();
+    if (token === null || !shouldReconnect) return;
+
+    const url = new URL(import.meta.env.API_URL);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.pathname = '/ws';
+    url.search = '';
+
+    const currentSocket = new WebSocket(url, ['chatflow', `auth.${token}`]);
+    socket = currentSocket;
+
+    currentSocket.addEventListener('open', () => {
+      if (socket !== currentSocket || !shouldReconnect) {
+        currentSocket.close();
+        return;
+      }
+
+      retryDelay = 1000;
+      if (connectedBefore) handlers.onReconnect();
+      connectedBefore = true;
+      heartbeatInterval = setInterval(() => {
+        if (currentSocket.readyState === WebSocket.OPEN) currentSocket.send('ping');
+      }, 30000);
+    });
+
+    currentSocket.addEventListener('message', (messageEvent) => {
+      if (socket !== currentSocket || !shouldReconnect) return;
+      if (messageEvent.data === 'pong') return;
+
+      let event: RealtimeEvent;
+      try {
+        event = JSON.parse(messageEvent.data as string) as RealtimeEvent;
+      } catch (error) {
+        console.error('Received an invalid realtime event', error);
+        return;
+      }
+
+      switch (event.type) {
+        case 'message.created':
+          handlers.onMessage(event.message);
+          break;
+        case 'invitation.created':
+          handlers.onInvitation(toInvitation(event.invitation, nickName));
+          break;
+        case 'channel.removed':
+          handlers.onChannelRemoved(event.channelName, event.reason);
+          break;
+        case 'members.changed':
+          handlers.onMembersChanged(event.channelName);
+          break;
+        case 'user.status':
+          handlers.onStatus(event.nickName, event.status);
+          break;
+        case 'typing':
+          handlers.onTyping(event.channelName, event.nickName, event.text);
+          break;
+      }
+    });
+
+    currentSocket.addEventListener('close', () => {
+      if (socket !== currentSocket) return;
+      socket = null;
+      if (heartbeatInterval !== null) clearInterval(heartbeatInterval);
+      heartbeatInterval = null;
+      if (!shouldReconnect) return;
+
+      reconnectTimeout = setTimeout(() => {
+        reconnectTimeout = null;
+        openSocket();
+      }, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30000);
+    });
+  };
+
+  openSocket();
 }
 
 export function disconnectRealtime(): void {
-  transmit?.close();
-  transmit = null;
+  shouldReconnect = false;
+  if (reconnectTimeout !== null) clearTimeout(reconnectTimeout);
+  if (heartbeatInterval !== null) clearInterval(heartbeatInterval);
+  reconnectTimeout = null;
+  heartbeatInterval = null;
+  socket?.close();
+  socket = null;
 }
