@@ -2,12 +2,10 @@
 
 Chatflow is an IRC-style team chat application with a Quasar frontend and an AdonisJS backend. The demo workspace is called Northwind.
 
-Authentication, the channel list (create, join, leave, delete, invitations, 30-day inactivity cleanup), channel commands (`/join`, `/invite`, `/revoke`, `/kick` with vote bans, `/quit`, `/cancel`, `/list`), and messages (send, history, unread counts, live delivery) are served by the backend. Invitations, removals, and member-list changes reach other users live. Typing activity and member presence are still simulated in the frontend.
-
 ## Stack and libraries
 
 - Vue and TypeScript
-- AdonisJS, Lucid ORM, VineJS validation, access-token auth, and WebSockets for live events (`backend`)
+- AdonisJS, Lucid ORM, VineJS validation, access-token auth, and WebSockets (`ws`) for live events (`backend`)
 - PostgreSQL
 - Quasar for UI components, dialogs, and notifications
 - Pinia for state management
@@ -16,35 +14,53 @@ Authentication, the channel list (create, join, leave, delete, invitations, 30-d
 - SCSS for styling and Material Icons from `@quasar/extras`
 - ESLint, Prettier, and vue-tsc for code checks
 
-## Main features
-
-- Registration and login with a nickname or email
-- Public and private channels, with options to create, join, leave, and delete channels
-- Channel invitations, invitation revocation, and votes to remove members
-- Channel messages, mention highlighting, and unread counts
-- Simulated typing indicators with a draft preview
-- Presence settings and browser notifications for all messages or mentions
-- Slash commands: `/join`, `/invite`, `/revoke`, `/kick`, `/quit`, `/cancel`, and `/list`
-
 ## Run locally
+Requirements: Node.js and a running PostgreSQL server.
 
-Backend (needs a running PostgreSQL server):
+### 1. Backend (terminal 1)
 
 ```bash
 cd backend
 npm ci
-cp .env.example .env
 ```
 
-Set `APP_KEY` (`node ace generate:key`) and the `DB_*` values in `backend/.env`, create the database named in `DB_DATABASE`, then:
+Create `backend/.env` with this content (fill in your own `DB_USER` and `DB_PASSWORD`):
+
+```dotenv
+NODE_ENV=development
+PORT=3333
+HOST=localhost
+LOG_LEVEL=info
+APP_KEY=
+APP_URL=http://localhost:3333
+SESSION_DRIVER=cookie
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=
+DB_DATABASE=chatflow
+CORS_ORIGIN=http://localhost:9200
+```
+
+`APP_KEY` is the secret AdonisJS uses to encrypt cookies; the backend does not start without it. Generate a random key and paste it after `APP_KEY=`:
 
 ```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Create the database, run the migrations, fill it with demo data, and start the server:
+
+```bash
+psql -U postgres -c "CREATE DATABASE chatflow;"
+node ace codegen 
 node ace migration:run
 node ace db:seed
 npm run dev
 ```
 
-Frontend:
+The API runs at `http://localhost:3333`.
+
+### 2. Frontend (terminal 2)
 
 ```bash
 cd frontend
@@ -52,28 +68,6 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` runs the frontend in PWA mode; use `npm run dev:spa` for a regular SPA development server. The production `npm run build` creates the installable PWA; deploy it over HTTPS so browsers can offer installation.
+The app opens at `http://localhost:9200`.
 
-The frontend talks to `http://localhost:3333/api/v1` by default; override it with the `API_URL` environment variable when building. The backend accepts requests from the origins listed in `CORS_ORIGIN`.
-
-Seeded login: `johndoe` / `chatflow123`. `#general` is seeded with 200 messages to demonstrate the infinite scroll of the message history.
-
-## Build and checks
-
-Run these commands from `frontend`:
-
-```bash
-npm run build
-npm run typecheck
-npm run lint:check
-```
-
-Use `npm run lint` to format files and apply lint fixes.
-
-Backend checks, run from `backend`. Tests use the `chatflow` database from `backend/.env`: they empty its tables and roll back all migrations when they finish, so run `node ace migration:run` and `node ace db:seed` afterwards to restore the demo data.
-
-```bash
-npm run typecheck
-npm run lint
-npm test
-```
+Seeded login: `johndoe` / `chatflow123`.
