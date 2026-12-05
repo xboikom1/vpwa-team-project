@@ -115,7 +115,7 @@ export class MessageSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'firstName', 'id', 'lastName', 'nickName', 'notifyMentionsOnly', 'password', 'status', 'updatedAt'] as const
+  static $columns = ['createdAt', 'email', 'firstName', 'id', 'lastName', 'nickName', 'notifyMentionsOnly', 'offlineSince', 'password', 'status', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -131,6 +131,8 @@ export class UserSchema extends BaseModel {
   declare nickName: string
   @column()
   declare notifyMentionsOnly: boolean
+  @column.dateTime()
+  declare offlineSince: DateTime | null
   @column({ serializeAs: null })
   declare password: string
   @column()

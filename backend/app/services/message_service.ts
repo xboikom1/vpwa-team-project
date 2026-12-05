@@ -37,6 +37,9 @@ export default class MessageService {
       .limit(limit + 1)
     if (options.before !== undefined) query.where('id', '<', options.before)
 
+    const cutoff = user.messageCutoff
+    if (cutoff) query.where('createdAt', '<=', cutoff.toJSDate())
+
     const rows = await query
     const page = rows.slice(0, limit).reverse()
 
@@ -61,10 +64,13 @@ export default class MessageService {
       channel.lastMessageAt = now
       await channel.save()
 
-      await trx
-        .from('channel_members')
-        .where({ channel_id: channel.id, user_id: user.id })
-        .update({ last_read_at: now.toJSDate() })
+      // An offline author has not seen what arrived after they went offline.
+      if (!user.messageCutoff) {
+        await trx
+          .from('channel_members')
+          .where({ channel_id: channel.id, user_id: user.id })
+          .update({ last_read_at: now.toJSDate() })
+      }
 
       return created
     })
@@ -80,9 +86,12 @@ export default class MessageService {
     await this.channels.purgeInactive()
     const channel = await this.channels.findForMember(user, name)
 
+    const readUntil = user.messageCutoff?.toJSDate() ?? new Date()
+
     await db
       .from('channel_members')
       .where({ channel_id: channel.id, user_id: user.id })
-      .update({ last_read_at: new Date() })
+      .where('last_read_at', '<', readUntil)
+      .update({ last_read_at: readUntil })
   }
 }
