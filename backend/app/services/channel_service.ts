@@ -36,6 +36,10 @@ export default class ChannelService {
   async list(user: User) {
     await this.purgeInactive()
 
+    const cutoff = user.messageCutoff
+    const cutoffFilter = cutoff ? 'AND messages.created_at <= ?' : ''
+    const cutoffBindings = cutoff ? [cutoff.toJSDate()] : []
+
     return user
       .related('channels')
       .query()
@@ -46,8 +50,9 @@ export default class ChannelService {
           `(SELECT count(*)::int FROM messages
             WHERE messages.channel_id = channels.id
               AND messages.user_id <> ?
-              AND messages.created_at > channel_members.last_read_at) AS unread`,
-          [user.id]
+              AND messages.created_at > channel_members.last_read_at
+              ${cutoffFilter}) AS unread`,
+          [user.id, ...cutoffBindings]
         )
       )
       .orderBy('channels.name')
