@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router';
 
 import * as messageApi from '@/services/message-api';
 import type { MessagePage } from '@/services/message-api';
-import { notifyMessage } from '@/services/notifications';
+import { notifyInAppMessage, notifyMessage } from '@/services/notifications';
 import { connectRealtime, disconnectRealtime } from '@/services/realtime';
 import { useAuthStore } from '@/stores/auth-store';
 import { useChannelStore } from '@/stores/channel-store';
@@ -122,6 +122,9 @@ export const useMessageStore = defineStore('messages', () => {
     if (viewing && AppVisibility.appVisible) markRead(message.channelName);
     else channels.incrementUnread(message.channelName);
 
+    if (AppVisibility.appVisible && openChannel !== '' && !viewing) {
+      notifyInAppMessage(message, () => showChannel(message.channelName));
+    }
     notifyMessage(message, () => showChannel(message.channelName));
   }
 
