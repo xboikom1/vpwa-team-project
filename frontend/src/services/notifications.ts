@@ -1,4 +1,4 @@
-import { AppVisibility } from 'quasar';
+import { AppVisibility, Notify } from 'quasar';
 
 import { useAuthStore } from '@/stores/auth-store';
 import type { Message } from '@/types/types';
@@ -16,16 +16,15 @@ function preview(text: string): string {
   return `${characters.slice(0, PREVIEW_LENGTH).join('')}…`;
 }
 
-function shouldNotify(message: Message): boolean {
+function shouldNotifyMessage(message: Message): boolean {
   const auth = useAuthStore();
   const me = auth.profile?.nickName;
 
   if (me === undefined || message.author === me) return false;
-  if (AppVisibility.appVisible) return false;
   if (auth.presence !== 'online') return false;
   if (auth.notificationFilter === 'mentions' && !isMentioned(message.text, me)) return false;
 
-  return isSupported() && Notification.permission === 'granted';
+  return true;
 }
 
 export function requestPermission(): void {
@@ -35,7 +34,8 @@ export function requestPermission(): void {
 }
 
 export function notifyMessage(message: Message, onOpen: () => void): void {
-  if (!shouldNotify(message)) return;
+  if (AppVisibility.appVisible || !shouldNotifyMessage(message)) return;
+  if (!isSupported() || Notification.permission !== 'granted') return;
 
   let notification: Notification;
   try {
@@ -51,4 +51,17 @@ export function notifyMessage(message: Message, onOpen: () => void): void {
     onOpen();
     notification.close();
   };
+}
+
+export function notifyInAppMessage(message: Message, onOpen: () => void): void {
+  if (!AppVisibility.appVisible || !shouldNotifyMessage(message)) return;
+
+  Notify.create({
+    type: 'info',
+    message: `@${message.author} in #${message.channelName}`,
+    caption: preview(message.text),
+    position: 'top-right',
+    timeout: 5000,
+    actions: [{ label: 'Open', color: 'white', handler: onOpen }],
+  });
 }
