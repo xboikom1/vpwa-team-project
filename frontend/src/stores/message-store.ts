@@ -122,7 +122,7 @@ export const useMessageStore = defineStore('messages', () => {
     if (viewing && AppVisibility.appVisible) markRead(message.channelName);
     else channels.incrementUnread(message.channelName);
 
-    notifyMessage(message, () => showChannel(message.channelName));
+    notifyMessage(message, viewing, () => showChannel(message.channelName));
   }
 
   async function refresh(): Promise<void> {
