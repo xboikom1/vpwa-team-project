@@ -24,22 +24,10 @@ cd backend
 npm ci
 ```
 
-Create `backend/.env` with this content (fill in your own `DB_USER` and `DB_PASSWORD`):
+Copy the example configuration to `backend/.env`, then fill in your own `DB_USER` and `DB_PASSWORD`:
 
-```dotenv
-NODE_ENV=development
-PORT=3333
-HOST=localhost
-LOG_LEVEL=info
-APP_KEY=
-APP_URL=http://localhost:3333
-SESSION_DRIVER=cookie
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=
-DB_DATABASE=chatflow
-CORS_ORIGIN=http://localhost:9200
+```bash
+cp .env.example .env
 ```
 
 `APP_KEY` is the secret AdonisJS uses to encrypt cookies; the backend does not start without it. Generate a random key and paste it after `APP_KEY=`:
